@@ -359,7 +359,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
           },
         ],
         "Stage": "CODE",
-        "TTL": 60,
+        "TTL": 120,
       },
       "Type": "Guardian::DNS::RecordSet",
     },
@@ -478,7 +478,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "ManagedInstancesCapacityProviderC2946447",
       ],
       "Properties": {
-        "MaxCapacity": 2,
+        "MaxCapacity": 3,
         "MinCapacity": 1,
         "ResourceId": {
           "Fn::Join": [

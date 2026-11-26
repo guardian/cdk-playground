@@ -46,7 +46,7 @@ export class CdkPlaygroundEcs extends GuStack {
 				repositoryName: 'guardian/cdk-playground/cdk-playground',
 				scaling: {
 					minimumTasks: 1,
-					maximumTasks: 2,
+					maximumTasks: 3,
 				},
 				managedInstancesProps: {
 					instancesRequirements: {
@@ -61,7 +61,7 @@ export class CdkPlaygroundEcs extends GuStack {
 
 		new GuCname(this, 'EcsDns', {
 			app,
-			ttl: Duration.minutes(1),
+			ttl: Duration.minutes(2),
 			domainName,
 			resourceRecord: loadBalancer.loadBalancerDnsName,
 		});
