@@ -234,6 +234,10 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
       "Type": "AWS::IAM::Role",
     },
     "ECSInstanceProfileBA4A4DA9": {
+      "DependsOn": [
+        "ECSInstanceRolePolicyD0240271",
+        "ECSManagedInstancesRole1E652558",
+      ],
       "Properties": {
         "Roles": [
           {
@@ -364,8 +368,6 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
     },
     "EcsService81FC6EF6": {
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-        "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ListenerCdkplaygroundA8D9CA6F",
         "ManagedInstancesCapacityProviderC2946447",
@@ -471,8 +473,6 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
     },
     "EcsServiceTaskCountTarget02FCCE22": {
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-        "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ManagedInstancesCapacityProviderC2946447",
       ],
@@ -1178,6 +1178,9 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
     "ManagedInstancesCapacityProviderC2946447": {
+      "DependsOn": [
+        "ECSInstanceProfileBA4A4DA9",
+      ],
       "Properties": {
         "ClusterName": {
           "Ref": "cdkplaygroundEcsClusterF9ADCF3E",
