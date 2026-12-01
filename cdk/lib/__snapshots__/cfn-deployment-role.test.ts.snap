@@ -52,7 +52,7 @@ exports[`The cfn deployment role definition matches the snapshot 1`] = `
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
                 },
                 "StringLike": {
-                  "token.actions.githubusercontent.com:sub": "repo:guardian@164318/cdk-playground@361767568",
+                  "token.actions.githubusercontent.com:sub": "repo:guardian@164318/cdk-playground@361767568:*",
                 },
               },
               "Effect": "Allow",

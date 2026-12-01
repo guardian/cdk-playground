@@ -14,7 +14,7 @@ export class CfnDeploymentRole extends GuStack {
 		new GuGithubActionsRole(this, {
 			condition: {
 				githubOrganisation: 'guardian@164318',
-				repositories: 'cdk-playground@361767568',
+				repositories: 'cdk-playground@361767568:*',
 			},
 			policies: [
 				new GuAllowPolicy(this, 'DeploymentPolicy', {
