@@ -3,6 +3,7 @@ import { GuRoot } from '@guardian/cdk/lib/constructs/root';
 import { CdkPlayground } from '../lib/cdk-playground';
 import { CdkPlaygroundEcs } from '../lib/cdk-playground-ecs';
 import { CdkPlaygroundLambda } from '../lib/cdk-playground-lambda';
+import { CfnDeploymentRole } from '../lib/cfn-deployment-role';
 import { EventForwarder } from '../lib/event-forwarder';
 
 const riffRaffProjectName = 'devx::cdk-playground';
@@ -33,3 +34,10 @@ new CdkPlaygroundEcs(app, 'CdkPlaygroundEcs-CODE', {
 
 // Configure Riff-Raff to deploy the application stack after the EventForwarder stack has finished.
 playground.addDependency(eventForwarder);
+
+new CfnDeploymentRole(app, 'DeploymentRole-CODE', {
+	stack: 'deploy',
+	stage: 'CODE',
+	app: 'deployment-role',
+	env: { region: 'eu-west-1' },
+});
