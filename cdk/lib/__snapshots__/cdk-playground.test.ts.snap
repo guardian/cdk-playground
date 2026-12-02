@@ -549,13 +549,13 @@ exports[`The cdk-playground infrastructure definition matches the snapshot 1`] =
         "ListenerCdkplaygroundDeterministicRouteToEc2Rule2BB42C95",
         "ListenerCdkplaygroundDeterministicRouteToEcsRule31238CBD",
         "ListenerCdkplaygroundA8D9CA6F",
-        "ManagedInstancesCapacityProviderC2946447",
+        "ManagedInstancesCapacityProviderV2C2DB9F9A",
       ],
       "Properties": {
         "CapacityProviderStrategy": [
           {
             "CapacityProvider": {
-              "Ref": "ManagedInstancesCapacityProviderC2946447",
+              "Ref": "ManagedInstancesCapacityProviderV2C2DB9F9A",
             },
             "Weight": 1,
           },
@@ -655,7 +655,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot 1`] =
         "ECSInstanceProfileBA4A4DA9",
         "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
-        "ManagedInstancesCapacityProviderC2946447",
+        "ManagedInstancesCapacityProviderV2C2DB9F9A",
       ],
       "Properties": {
         "MaxCapacity": 2,
@@ -1644,7 +1644,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot 1`] =
       },
       "Type": "AWS::EC2::SecurityGroupEgress",
     },
-    "ManagedInstancesCapacityProviderC2946447": {
+    "ManagedInstancesCapacityProviderV2C2DB9F9A": {
       "Properties": {
         "ClusterName": {
           "Ref": "cdkplaygroundEcsClusterF9ADCF3E",
