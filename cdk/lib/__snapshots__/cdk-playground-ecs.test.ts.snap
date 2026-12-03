@@ -478,7 +478,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "ManagedInstancesCapacityProviderC2946447",
       ],
       "Properties": {
-        "MaxCapacity": 2,
+        "MaxCapacity": 4,
         "MinCapacity": 1,
         "ResourceId": {
           "Fn::Join": [
