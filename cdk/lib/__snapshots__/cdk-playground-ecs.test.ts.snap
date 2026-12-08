@@ -370,13 +370,13 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
       "DependsOn": [
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ListenerCdkplaygroundA8D9CA6F",
-        "ManagedInstancesCapacityProviderC2946447",
+        "v1ManagedInstancesCapacityProvider7D878393",
       ],
       "Properties": {
         "CapacityProviderStrategy": [
           {
             "CapacityProvider": {
-              "Ref": "ManagedInstancesCapacityProviderC2946447",
+              "Ref": "v1ManagedInstancesCapacityProvider7D878393",
             },
             "Weight": 1,
           },
@@ -474,7 +474,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
     "EcsServiceTaskCountTarget02FCCE22": {
       "DependsOn": [
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
-        "ManagedInstancesCapacityProviderC2946447",
+        "v1ManagedInstancesCapacityProvider7D878393",
       ],
       "Properties": {
         "MaxCapacity": 2,
@@ -1343,6 +1343,85 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         ],
       },
       "Type": "AWS::ECS::Cluster",
+    },
+    "v1ManagedInstancesCapacityProvider7D878393": {
+      "DependsOn": [
+        "ECSInstanceProfileBA4A4DA9",
+      ],
+      "Properties": {
+        "ClusterName": {
+          "Ref": "cdkplaygroundEcsClusterF9ADCF3E",
+        },
+        "ManagedInstancesProvider": {
+          "InfrastructureRoleArn": {
+            "Fn::GetAtt": [
+              "ECSInfrastructureRoleE492121F",
+              "Arn",
+            ],
+          },
+          "InstanceLaunchTemplate": {
+            "Ec2InstanceProfileArn": {
+              "Fn::GetAtt": [
+                "ECSInstanceProfileBA4A4DA9",
+                "Arn",
+              ],
+            },
+            "InstanceRequirements": {
+              "AllowedInstanceTypes": [
+                "t4g.medium",
+              ],
+              "BurstablePerformance": "required",
+              "MemoryMiB": {
+                "Min": 2048,
+              },
+              "VCpuCount": {
+                "Min": 1,
+              },
+            },
+            "NetworkConfiguration": {
+              "SecurityGroups": [
+                {
+                  "Fn::GetAtt": [
+                    "GuHttpsEgressSecurityGroupCdkplaygroundecs59F0C490",
+                    "GroupId",
+                  ],
+                },
+              ],
+              "Subnets": {
+                "Ref": "cdkplaygroundPrivateSubnets",
+              },
+            },
+          },
+          "PropagateTags": "CAPACITY_PROVIDER",
+        },
+        "Tags": [
+          {
+            "Key": "App",
+            "Value": "cdk-playground",
+          },
+          {
+            "Key": "gu:cdk:version",
+            "Value": "TEST",
+          },
+          {
+            "Key": "gu:repo",
+            "Value": "guardian/cdk-playground",
+          },
+          {
+            "Key": "gu:riff-raff:project",
+            "Value": "devx::cdk-playground",
+          },
+          {
+            "Key": "Stack",
+            "Value": "deploy",
+          },
+          {
+            "Key": "Stage",
+            "Value": "CODE",
+          },
+        ],
+      },
+      "Type": "AWS::ECS::CapacityProvider",
     },
   },
 }
