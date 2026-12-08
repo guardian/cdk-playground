@@ -1,4 +1,4 @@
-name: CI
+name: CI & Deployment
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -12,6 +12,22 @@ on:
     branches:
       - main
 jobs:
+
+  facts:
+    runs-on: ubuntu-latest
+    permissions: { }
+    outputs:
+      branchName: ${{ steps.get-build-facts.outputs.branchName }}
+      buildNumber: ${{ steps.get-build-facts.outputs.buildNumber }}
+      commitSha: ${{ steps.get-build-facts.outputs.commitSha }}
+      buildTime: ${{ steps.build-time.outputs.buildTime }}
+    steps:
+      - name: Build time
+        id: build-time
+        shell: bash
+        run: echo "buildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - uses: guardian/actions-build-facts@v0.0.1
+        id: get-build-facts
 
   find-ci:
     runs-on: ubuntu-latest
@@ -56,32 +72,17 @@ jobs:
                 if (!artifact) continue;
                 core.setOutput('run-id', String(run.id));
                 core.setOutput('artifact-id', String(artifact.id));
-                core.info(`Reusing CI artifact ${artifact.id} from run ${run.id}`);
+                core.info(`Found CI artifact ${artifact.id} from run ${run.id}; this run will build fresh artifacts.`);
                 return;
               }
             }
-            core.info('No matching successful CI artifact found; running CI.');
+            core.info('No matching successful CI artifact found; this run will build fresh artifacts.');
 
-  facts:
-    runs-on: ubuntu-latest
-    permissions: { }
-    outputs:
-      branchName: ${{ steps.get-build-facts.outputs.branchName }}
-      buildNumber: ${{ steps.get-build-facts.outputs.buildNumber }}
-      commitSha: ${{ steps.get-build-facts.outputs.commitSha }}
-      buildTime: ${{ steps.build-time.outputs.buildTime }}
-    steps:
-      - name: Build time
-        id: build-time
-        shell: bash
-        run: echo "buildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-      - uses: guardian/actions-build-facts@v0.0.1
-        id: get-build-facts
+
 
   ci:
     runs-on: ubuntu-24.04-arm
-    needs: [facts, find-ci]
-    if: ${{ needs.find-ci.outputs.artifact-id == '' }}
+    needs: [facts]
     outputs:
       artifact-id: ${{ steps.upload-templates.outputs.artifact-id }}
     permissions:
@@ -90,17 +91,26 @@ jobs:
       pull-requests: write
 
     steps:
+      - name: Choose deployment stage
+        env:
+          SELECTED_STAGE: ${{ inputs.stage }}
+        run: |
+          if [ -n "$SELECTED_STAGE" ]; then
+            stage="$SELECTED_STAGE"
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            stage="PROD"
+          else
+            stage="CODE"
+          fi
+          echo "DEPLOYMENT_STAGE=$stage" >> "$GITHUB_ENV"
+
       - name: Validate deployment stage
         if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           DEPLOYMENT_STAGE: ${{ inputs.stage }}
         run: |
           case "$DEPLOYMENT_STAGE" in
-            CODE) ;;
-            PROD)
-              echo "::error::PROD deployment is not supported: the CDK stacks are configured for CODE only."
-              exit 1
-              ;;
+            CODE|PROD) ;;
             *)
               echo "::error::Unsupported deployment stage. Select CODE or PROD."
               exit 1
@@ -116,6 +126,7 @@ jobs:
           cache-dependency-path: 'cdk/package-lock.json'
 
       - uses: guardian/setup-scala@v2
+
       - name: Build Docker image
         env:
           COMMIT_SHA: ${{ needs.facts.outputs.commitSha }}
@@ -123,6 +134,7 @@ jobs:
           BRANCH_NAME: ${{ needs.facts.outputs.branchName }}
           BUILD_TIME: ${{ needs.facts.outputs.buildTime }}
         run: sbt Docker/publishLocal
+
       - name: Publish Image
         uses: guardian/actions-ecr/push@v2.0.0
         id: publish-image
@@ -147,11 +159,11 @@ jobs:
             working-directory: cdk
             env:
               IMAGE_DIGEST: ${{ steps.publish-image.outputs.imageDigest }}
-              DEPLOYMENT_STAGE: ${{ inputs.stage || 'CODE' }}
             run: |
               test -n "$IMAGE_DIGEST"
-              npx --no-install cdk synth "CdkPlaygroundLambda-$DEPLOYMENT_STAGE" --path-metadata false --version-reporting false > ../lambda/cdk-playground-lambda.template.yaml
-              npx --no-install cdk synth "CdkPlaygroundEcs-$DEPLOYMENT_STAGE" --path-metadata false --version-reporting false > ../lambda/cdk-playground-ecs.template.yaml
+              mkdir -p ../templates
+              npx --no-install cdk synth "CdkPlaygroundLambda-$DEPLOYMENT_STAGE" --path-metadata false --version-reporting false > ../templates/cdk-playground-lambda.template.yaml
+              npx --no-install cdk synth "CdkPlaygroundEcs-$DEPLOYMENT_STAGE" --path-metadata false --version-reporting false > ../templates/cdk-playground-ecs.template.yaml
 
           - name: Build event-forwarder
             working-directory: cdk
@@ -172,22 +184,22 @@ jobs:
               mkdir -p dist/cdk-playground
               mv target/cdk-playground_1.0-SNAPSHOT_all.deb "dist/cdk-playground/cdk-playground-$GITHUB_RUN_NUMBER.deb"
 
-      - name: Upload CloudFormation templates
+      - name: Upload deployment artifacts
         id: upload-templates
-        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
         uses: actions/upload-artifact@v7
         with:
-          name: cloudformation-templates-${{ inputs.stage || 'CODE' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: deployment-artifacts-${{ env.DEPLOYMENT_STAGE }}
           path: |
-            lambda/cdk-playground-lambda.template.yaml
-            lambda/cdk-playground-ecs.template.yaml
+            templates/cdk-playground-lambda.template.yaml
+            templates/cdk-playground-ecs.template.yaml
           if-no-files-found: error
+          overwrite: true
 
   cd:
     runs-on: ubuntu-latest
-    needs: [find-ci, ci]
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.find-ci.result == 'success' && (needs.find-ci.outputs.artifact-id != '' || needs.ci.result == 'success') }}
-    environment: ${{ inputs.stage }}
+    needs: [ci]
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    environment: ${{ inputs.stage || 'PROD' }}
     permissions:
       actions: read
       contents: read
@@ -196,16 +208,14 @@ jobs:
       - name: Download CloudFormation templates
         uses: actions/download-artifact@v8
         with:
-          artifact-ids: ${{ needs.find-ci.outputs.artifact-id || needs.ci.outputs.artifact-id }}
-          run-id: ${{ needs.find-ci.outputs.run-id || github.run_id }}
-          github-token: ${{ github.token }}
+          artifact-ids: ${{ needs.ci.outputs.artifact-id }}
           merge-multiple: true
-          path: lambda
+          path: templates
 
       - name: Verify CloudFormation templates
         run: |
-          test -s lambda/cdk-playground-lambda.template.yaml
-          test -s lambda/cdk-playground-ecs.template.yaml
+          test -s templates/cdk-playground-lambda.template.yaml
+          test -s templates/cdk-playground-ecs.template.yaml
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6
@@ -217,15 +227,15 @@ jobs:
         id: deploy-lambda
         uses: aws-actions/aws-cloudformation-github-deploy@v2.2.0
         with:
-          name: deploy-${{ inputs.stage }}-cdk-playground-lambda
-          template: lambda/cdk-playground-lambda.template.yaml
+          name: deploy-${{ inputs.stage || 'PROD' }}-cdk-playground-lambda
+          template: templates/cdk-playground-lambda.template.yaml
           capabilities: CAPABILITY_NAMED_IAM
 
       - name: Deploy ECS stack
         id: deploy-ecs
         uses: aws-actions/aws-cloudformation-github-deploy@v2.2.0
         with:
-          name: deploy-${{ inputs.stage }}-cdk-playground-ecs
-          template: lambda/cdk-playground-ecs.template.yaml
+          name: deploy-${{ inputs.stage || 'PROD' }}-cdk-playground-ecs
+          template: templates/cdk-playground-ecs.template.yaml
           capabilities: CAPABILITY_NAMED_IAM
           parameter-overrides: RiffRaffDeploymentId=github-${{ github.run_id }}-${{ github.run_attempt }}

@@ -6,22 +6,29 @@ import type { App } from 'aws-cdk-lib';
 import { Duration } from 'aws-cdk-lib';
 import { Runtime } from 'aws-cdk-lib/aws-lambda';
 
-type CdkPlaygroundLambdaProps = Omit<GuStackProps, 'stack' | 'stage'>;
+interface CdkPlaygroundLambdaProps extends Omit<
+	GuStackProps,
+	'stack' | 'stage'
+> {
+	stage: 'CODE' | 'PROD';
+}
 
 export class CdkPlaygroundLambda extends GuStack {
 	constructor(scope: App, id: string, props: CdkPlaygroundLambdaProps) {
 		super(scope, id, {
 			...props,
 			stack: 'deploy',
-			stage: 'CODE',
+			stage: props.stage,
 			env: { region: 'eu-west-1' },
 		});
 
-		const lambdaDomainName = 'cdk-playground-lambda.code.dev-gutools.co.uk';
+		const lambdaDomainName =
+			props.stage === 'CODE'
+				? 'cdk-playground-lambda.code.dev-gutools.co.uk'
+				: 'cdk-playground-lambda.gutools.co.uk';
 		const lambdaApp = 'cdk-playground-lambda';
-
 		const lambda = new GuApiLambda(this, 'lambda', {
-			fileName: `cdk-playground-lambda.zip`,
+			fileName: 'cdk-playground-lambda.zip',
 			handler: 'handler.main',
 			runtime: Runtime.NODEJS_24_X,
 			monitoringConfiguration: {

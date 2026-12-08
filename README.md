@@ -19,3 +19,19 @@ There are a couple of helpful scripts in the [script](./script) directory:
 
 ## Deploying
 The app is set up in the usual way, with CI on each branch (via GitHub Actions) and [CD](https://riffraff.gutools.co.uk/deployment/history?projectName=devx%3A%3Acdk-playground&stage=CODE&pageSize=20&page=1) on `main`.
+
+The GitHub Actions workflow deploys the Lambda and ECS stacks to PROD on pushes
+to `main`. It also supports manual deployments to the selected `CODE` or `PROD`
+GitHub environment, rebuilding artifacts for each manual run. PR runs build and
+upload CODE artifacts without deploying.
+
+Each environment must provide `CDK_ECS_DEPLOY_ROLE_ARN`, with an OIDC trust
+policy allowing that environment. The target account needs the SSM parameters
+and DNS/certificate infrastructure used by the stacks. Configure GitHub
+environment protection rules as appropriate.
+
+The workflow does not publish or update Lambda code. Before creating a Lambda
+stack, its ZIP must be made available separately in the distribution bucket at
+`deploy/<stage>/cdk-playground-lambda/cdk-playground-lambda.zip`. Replacing the
+object at that fixed key does not itself cause CloudFormation to update the
+function; updating Lambda code requires a separate deployment process.

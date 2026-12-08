@@ -7,6 +7,7 @@ import { Duration, Size } from 'aws-cdk-lib';
 import { BurstablePerformance } from 'aws-cdk-lib/aws-ec2';
 
 interface CdkPlaygroundEcsProps extends Omit<GuStackProps, 'stack' | 'stage'> {
+	stage: 'CODE' | 'PROD';
 	/**
 	 * Which image to run.
 	 * This should be the image digest (e.g. 'sha256:abc123') to ensure immutable deployments.
@@ -23,13 +24,16 @@ export class CdkPlaygroundEcs extends GuStack {
 		super(scope, id, {
 			...props,
 			stack: 'deploy',
-			stage: 'CODE',
+			stage: props.stage,
 			env: { region: 'eu-west-1' },
 		});
 
 		const { imageIdentifier } = props;
 		const app = 'cdk-playground';
-		const domainName = 'cdk-playground-ecs.code.dev-gutools.co.uk';
+		const domainName =
+			props.stage === 'CODE'
+				? 'cdk-playground-ecs.code.dev-gutools.co.uk'
+				: 'cdk-playground-ecs.gutools.co.uk';
 
 		const { loadBalancer } = new GuLoadBalancedAppExperimental(this, {
 			access: { scope: AccessScope.PUBLIC },
