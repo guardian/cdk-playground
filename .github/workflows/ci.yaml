@@ -206,11 +206,25 @@ jobs:
               mkdir -p dist/cdk-playground
               mv target/cdk-playground_1.0-SNAPSHOT_all.deb "dist/cdk-playground/cdk-playground-$GITHUB_RUN_NUMBER.deb"
 
+      - name: Choose artifact name
+        id: artifact-name
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            name="pr-templates-${PR_NUMBER}-${PR_HEAD_SHA}-${PR_BASE_SHA}-${GITHUB_RUN_ATTEMPT}"
+          else
+            name="deployment-artifacts-${DEPLOYMENT_STAGE}-${GITHUB_RUN_ATTEMPT}"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
       - name: Upload deployment artifacts
         id: upload-templates
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ github.event_name == 'pull_request' && format('pr-templates-{0}-{1}-{2}-{3}', github.event.pull_request.number, github.event.pull_request.head.sha, github.event.pull_request.base.sha, github.run_attempt) || format('deployment-artifacts-{0}-{1}', env.DEPLOYMENT_STAGE, github.run_attempt) }}
+          name: ${{ steps.artifact-name.outputs.name }}
           path: |
             templates/cdk-playground-lambda.template.yaml
             templates/cdk-playground-ecs.template.yaml
