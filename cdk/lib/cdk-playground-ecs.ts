@@ -50,7 +50,7 @@ export class CdkPlaygroundEcs extends GuStack {
 				repositoryName: 'guardian/cdk-playground/cdk-playground',
 				scaling: {
 					minimumTasks: 1,
-					maximumTasks: 3,
+					maximumTasks: 2,
 				},
 				managedInstancesProps: {
 					instancesRequirements: {
