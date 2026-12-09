@@ -1,59 +1,17 @@
-name: CI
+name: CI & Deployment
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
+    inputs:
+      stage:
+        description: Deployment stage
+        type: environment
+        required: true
   push:
     branches:
       - main
 jobs:
-
-  find-ci:
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-    outputs:
-      run-id: ${{ steps.find.outputs.run-id }}
-      artifact-id: ${{ steps.find.outputs.artifact-id }}
-    steps:
-      - name: Find a successful build for this PR revision
-        id: find
-        if: ${{ github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'deploy-to-code' }}
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const pr = context.payload.pull_request;
-            const name = `cloudformation-templates-${pr.number}-${pr.head.sha}-${pr.base.sha}`;
-            const artifacts = github.paginate.iterator(github.rest.actions.listArtifactsForRepo, {
-              owner, repo, name, per_page: 100
-            });
-            for await (const response of artifacts) {
-              for (const artifact of response.data) {
-                if (artifact.expired || !artifact.created_at || artifact.name !== name || !artifact.workflow_run) continue;
-                const runId = artifact.workflow_run.id;
-                if (runId === context.runId) continue;
-                const { data: run } = await github.rest.actions.getWorkflowRun({
-                  owner, repo, run_id: runId
-                });
-                if (run.path !== '.github/workflows/ci.yaml' ||
-                    run.event !== 'pull_request' || run.status !== 'completed') continue;
-                const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-                  owner, repo, run_id: runId, filter: 'latest', per_page: 100
-                });
-                const ci = jobs.find(job => job.name === 'ci' && job.conclusion === 'success');
-                if (!ci || artifact.created_at < ci.started_at || artifact.created_at > ci.completed_at) continue;
-                core.setOutput('run-id', String(runId));
-                core.setOutput('artifact-id', String(artifact.id));
-                core.info(`Reusing CI artifact ${artifact.id} from run ${runId}`);
-                return;
-              }
-            }
-            core.info('No matching successful CI artifact found; running CI.');
-
-
-
-
 
   facts:
     runs-on: ubuntu-latest
@@ -71,11 +29,81 @@ jobs:
       - uses: guardian/actions-build-facts@v0.0.1
         id: get-build-facts
 
+  find-ci:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: read
+    outputs:
+      run-id: ${{ steps.find.outputs.run-id }}
+      artifact-id: ${{ steps.find.outputs.artifact-id }}
+    steps:
+      - name: Find a successful build for the current PR revision
+        id: find
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.stage == 'CODE' }}
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            if (!context.ref.startsWith('refs/heads/')) {
+              core.setFailed('Select a branch for the CODE deployment.');
+              return;
+            }
+            const branch = context.ref.slice('refs/heads/'.length);
+            const pulls = await github.paginate(github.rest.pulls.list, {
+              owner, repo, state: 'open', head: `${owner}:${branch}`, per_page: 100
+            });
+            const matching = pulls.filter(pr =>
+              pr.head.repo?.full_name === `${owner}/${repo}` &&
+              pr.head.sha === context.sha
+            );
+            if (matching.length > 1) {
+              core.setFailed('Multiple open PRs match this branch; cannot safely select an artifact.');
+              return;
+            }
+            if (matching.length === 0) {
+              core.info('No open PR matches this branch and commit; running CI.');
+              return;
+            }
+            const pr = matching[0];
+            const runs = github.paginate.iterator(github.rest.actions.listWorkflowRuns, {
+              owner, repo, workflow_id: 'ci.yaml', event: 'pull_request',
+              head_sha: pr.head.sha, status: 'completed', per_page: 100
+            });
+            for await (const response of runs) {
+              for (const run of response.data) {
+                if (run.id === context.runId || run.event !== 'pull_request' ||
+                    run.head_sha !== pr.head.sha) continue;
+
+                const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                  owner, repo, run_id: run.id, filter: 'latest', per_page: 100
+                });
+                const ci = jobs.find(job => job.name === 'ci' && job.conclusion === 'success');
+                if (!ci || !ci.started_at || !ci.completed_at) continue;
+
+                const name = `pr-templates-${pr.number}-${pr.head.sha}-${pr.base.sha}-${run.run_attempt}`;
+                const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                  owner, repo, run_id: run.id, per_page: 100
+                });
+                const artifact = artifacts.find(item =>
+                  item.name === name && !item.expired && item.created_at &&
+                  item.created_at >= ci.started_at && item.created_at <= ci.completed_at
+                );
+                if (!artifact) continue;
+                core.setOutput('run-id', String(run.id));
+                core.setOutput('artifact-id', String(artifact.id));
+                core.info(`Reusing CI artifact ${artifact.id} from run ${run.id}`);
+                return;
+              }
+            }
+            core.info('No matching successful PR CI artifact found; running CI.');
+
+
+
+
   ci:
     runs-on: ubuntu-24.04-arm
-    needs:
-      - facts
-      - find-ci
+    needs: [facts, find-ci]
     if: ${{ needs.find-ci.outputs.artifact-id == '' }}
     outputs:
       artifact-id: ${{ steps.upload-templates.outputs.artifact-id }}
@@ -85,6 +113,32 @@ jobs:
       pull-requests: write
 
     steps:
+      - name: Choose deployment stage
+        env:
+          SELECTED_STAGE: ${{ inputs.stage }}
+        run: |
+          if [ -n "$SELECTED_STAGE" ]; then
+            stage="$SELECTED_STAGE"
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            stage="PROD"
+          else
+            stage="CODE"
+          fi
+          echo "DEPLOYMENT_STAGE=$stage" >> "$GITHUB_ENV"
+
+      - name: Validate deployment stage
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          DEPLOYMENT_STAGE: ${{ inputs.stage }}
+        run: |
+          case "$DEPLOYMENT_STAGE" in
+            CODE|PROD) ;;
+            *)
+              echo "::error::Unsupported deployment stage. Select CODE or PROD."
+              exit 1
+              ;;
+          esac
+
       - uses: actions/checkout@v7.0.1
 
       - uses: actions/setup-node@v7
@@ -94,6 +148,7 @@ jobs:
           cache-dependency-path: 'cdk/package-lock.json'
 
       - uses: guardian/setup-scala@v2
+
       - name: Build Docker image
         env:
           COMMIT_SHA: ${{ needs.facts.outputs.commitSha }}
@@ -101,6 +156,7 @@ jobs:
           BRANCH_NAME: ${{ needs.facts.outputs.branchName }}
           BUILD_TIME: ${{ needs.facts.outputs.buildTime }}
         run: sbt Docker/publishLocal
+
       - name: Publish Image
         uses: guardian/actions-ecr/push@v2.0.0
         id: publish-image
@@ -127,8 +183,9 @@ jobs:
               IMAGE_DIGEST: ${{ steps.publish-image.outputs.imageDigest }}
             run: |
               test -n "$IMAGE_DIGEST"
-              npx --no-install cdk synth CdkPlaygroundLambda-CODE --path-metadata false --version-reporting false > ../lambda/cdk-playground-lambda.template.yaml
-              npx --no-install cdk synth CdkPlaygroundEcs-CODE --path-metadata false --version-reporting false > ../lambda/cdk-playground-ecs.template.yaml
+              mkdir -p ../templates
+              npx --no-install cdk synth "CdkPlaygroundLambda-$DEPLOYMENT_STAGE" --path-metadata false --version-reporting false > ../templates/cdk-playground-lambda.template.yaml
+              npx --no-install cdk synth "CdkPlaygroundEcs-$DEPLOYMENT_STAGE" --path-metadata false --version-reporting false > ../templates/cdk-playground-ecs.template.yaml
 
           - name: Build event-forwarder
             working-directory: cdk
@@ -149,27 +206,39 @@ jobs:
               mkdir -p dist/cdk-playground
               mv target/cdk-playground_1.0-SNAPSHOT_all.deb "dist/cdk-playground/cdk-playground-$GITHUB_RUN_NUMBER.deb"
 
-      - name: Upload CloudFormation templates
+      - name: Choose artifact name
+        id: artifact-name
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            name="pr-templates-${PR_NUMBER}-${PR_HEAD_SHA}-${PR_BASE_SHA}-${GITHUB_RUN_ATTEMPT}"
+          else
+            name="deployment-artifacts-${DEPLOYMENT_STAGE}-${GITHUB_RUN_ATTEMPT}"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload deployment artifacts
         id: upload-templates
-        if: ${{ github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@v7
         with:
-          name: cloudformation-templates-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
+          name: ${{ steps.artifact-name.outputs.name }}
           path: |
-            lambda/cdk-playground-lambda.template.yaml
-            lambda/cdk-playground-ecs.template.yaml
+            templates/cdk-playground-lambda.template.yaml
+            templates/cdk-playground-ecs.template.yaml
           if-no-files-found: error
-          overwrite: true
 
   cd:
     runs-on: ubuntu-latest
     needs: [find-ci, ci]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'deploy-to-code' && needs.find-ci.result == 'success' && (needs.find-ci.outputs.artifact-id != '' || needs.ci.result == 'success') }}
+    if: ${{ !cancelled() && needs.find-ci.result == 'success' && (needs.find-ci.outputs.artifact-id != '' || needs.ci.result == 'success') && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    environment: ${{ inputs.stage || 'PROD' }}
     permissions:
       actions: read
       contents: read
       id-token: write
-      pull-requests: write
     steps:
       - name: Download CloudFormation templates
         uses: actions/download-artifact@v8
@@ -178,12 +247,12 @@ jobs:
           run-id: ${{ needs.find-ci.outputs.run-id || github.run_id }}
           github-token: ${{ github.token }}
           merge-multiple: true
-          path: lambda
+          path: templates
 
       - name: Verify CloudFormation templates
         run: |
-          test -s lambda/cdk-playground-lambda.template.yaml
-          test -s lambda/cdk-playground-ecs.template.yaml
+          test -s templates/cdk-playground-lambda.template.yaml
+          test -s templates/cdk-playground-ecs.template.yaml
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6
@@ -193,29 +262,17 @@ jobs:
 
       - name: Deploy Lambda stack
         id: deploy-lambda
-        uses: aws-actions/aws-cloudformation-github-deploy@v2.2.0
+        uses: aws-actions/aws-cloudformation-github-deploy@v2.3.0
         with:
-          name: deploy-CODE-cdk-playground-lambda
-          template: lambda/cdk-playground-lambda.template.yaml
+          name: deploy-${{ inputs.stage || 'PROD' }}-cdk-playground-lambda
+          template: templates/cdk-playground-lambda.template.yaml
           capabilities: CAPABILITY_NAMED_IAM
 
       - name: Deploy ECS stack
         id: deploy-ecs
-        uses: aws-actions/aws-cloudformation-github-deploy@v2.2.0
+        uses: aws-actions/aws-cloudformation-github-deploy@v2.3.0
         with:
-          name: deploy-CODE-cdk-playground-ecs
-          template: lambda/cdk-playground-ecs.template.yaml
+          name: deploy-${{ inputs.stage || 'PROD' }}-cdk-playground-ecs
+          template: templates/cdk-playground-ecs.template.yaml
           capabilities: CAPABILITY_NAMED_IAM
           parameter-overrides: RiffRaffDeploymentId=github-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Remove deployment label
-        if: ${{ steps.deploy-lambda.outcome == 'success' && steps.deploy-ecs.outcome == 'success' }}
-        uses: actions/github-script@v9
-        with:
-          script: |
-            await github.rest.issues.removeLabel({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              name: 'deploy-to-code'
-            });

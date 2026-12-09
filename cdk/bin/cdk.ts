@@ -22,13 +22,26 @@ const eventForwarder = new EventForwarder(app, 'EventForwarder-CODE', {
 
 new CdkPlaygroundLambda(app, 'CdkPlaygroundLambda-CODE', {
 	cloudFormationStackName: 'deploy-CODE-cdk-playground-lambda',
+	stage: 'CODE',
 	riffRaffProjectName,
 });
 
 new CdkPlaygroundEcs(app, 'CdkPlaygroundEcs-CODE', {
 	cloudFormationStackName: 'deploy-CODE-cdk-playground-ecs',
+	stage: 'CODE',
 	imageIdentifier: process.env.IMAGE_DIGEST ?? 'DEV',
 	riffRaffProjectName,
+});
+
+new CdkPlaygroundLambda(app, 'CdkPlaygroundLambda-PROD', {
+	cloudFormationStackName: 'deploy-PROD-cdk-playground-lambda',
+	stage: 'PROD',
+});
+
+new CdkPlaygroundEcs(app, 'CdkPlaygroundEcs-PROD', {
+	cloudFormationStackName: 'deploy-PROD-cdk-playground-ecs',
+	stage: 'PROD',
+	imageIdentifier: process.env.IMAGE_DIGEST ?? 'DEV',
 });
 
 // Configure Riff-Raff to deploy the application stack after the EventForwarder stack has finished.
