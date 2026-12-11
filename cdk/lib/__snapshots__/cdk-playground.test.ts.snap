@@ -3596,6 +3596,34 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for t
       },
       "Type": "AWS::IAM::Policy",
     },
+    "ResourceTransformer": {
+      "Properties": {
+        "LogGroupIdentifier": {
+          "Ref": "ForwardedLogs574C983A",
+        },
+        "TransformerConfig": [
+          {
+            "Grok": {
+              "Match": "\\{"data": %{GREEDYDATA:forwarded_record}\\}",
+              "Source": "@message",
+            },
+          },
+          {
+            "ParseJSON": {
+              "Source": "forwarded_record",
+            },
+          },
+          {
+            "DeleteKeys": {
+              "WithKeys": [
+                "forwarded_record",
+              ],
+            },
+          },
+        ],
+      },
+      "Type": "AWS::Logs::Transformer",
+    },
     "SsmSshPolicy4CFC977E": {
       "Properties": {
         "PolicyDocument": {

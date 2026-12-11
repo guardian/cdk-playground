@@ -11,7 +11,16 @@ import { ArnFormat, Duration, RemovalPolicy } from 'aws-cdk-lib';
 import { InstanceClass, InstanceSize, InstanceType } from 'aws-cdk-lib/aws-ec2';
 import { Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { Stream } from 'aws-cdk-lib/aws-kinesis';
-import { LogGroup, LogStream, RetentionDays } from 'aws-cdk-lib/aws-logs';
+import {
+	JsonMutatorProcessor,
+	JsonMutatorType,
+	LogGroup,
+	LogStream,
+	ParserProcessor,
+	ParserProcessorType,
+	RetentionDays,
+	Transformer,
+} from 'aws-cdk-lib/aws-logs';
 import { CfnPipe } from 'aws-cdk-lib/aws-pipes';
 
 interface CdkPlaygroundProps extends Omit<GuStackProps, 'stage'> {
@@ -137,6 +146,29 @@ export class CdkPlayground extends GuStack {
 				logGroupName: `/kinesis-forwarded/${this.stack}/${this.stage}/${ec2App}`,
 				retention: RetentionDays.ONE_WEEK,
 				removalPolicy: RemovalPolicy.DESTROY,
+			});
+
+			// The pipe wraps each record as {"data": {...}}, so lift the record's fields to the top level,
+			// letting queries use e.g. `level` rather than `data.level`, like other JSON log groups
+			new Transformer(this, 'ForwardedLogsTransformer', {
+				transformerName: 'unwrap-data',
+				logGroup,
+				transformerConfig: [
+					new ParserProcessor({
+						type: ParserProcessorType.GROK,
+						grokOptions: {
+							match: '\\{"data": %{GREEDYDATA:forwarded_record}\\}',
+						},
+					}),
+					new ParserProcessor({
+						type: ParserProcessorType.JSON,
+						jsonOptions: { source: 'forwarded_record' },
+					}),
+					new JsonMutatorProcessor({
+						type: JsonMutatorType.DELETE_KEYS,
+						deleteKeysOptions: { withKeys: ['forwarded_record'] },
+					}),
+				],
 			});
 
 			const logStream = new LogStream(this, 'ForwardedLogsStream', {
