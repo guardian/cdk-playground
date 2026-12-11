@@ -3604,7 +3604,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for t
         "TransformerConfig": [
           {
             "Grok": {
-              "Match": "\\{"data": %{GREEDYDATA:forwarded_record}\\}",
+              "Match": "%{DATA}: %{GREEDYDATA:forwarded_record}}",
               "Source": "@message",
             },
           },

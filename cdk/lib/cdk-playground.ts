@@ -157,7 +157,8 @@ export class CdkPlayground extends GuStack {
 					new ParserProcessor({
 						type: ParserProcessorType.GROK,
 						grokOptions: {
-							match: '\\{"data": %{GREEDYDATA:forwarded_record}\\}',
+							// Matches `{"data": {...}}` without escaped braces, as `\{"data": ...\}` captured nothing
+							match: '%{DATA}: %{GREEDYDATA:forwarded_record}}',
 						},
 					}),
 					new ParserProcessor({
