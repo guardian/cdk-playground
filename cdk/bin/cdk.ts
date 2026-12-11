@@ -24,6 +24,7 @@ new CdkPlayground(app, 'CdkPlaygroundDeveloperPlayground-CODE', {
 	buildIdentifier: process.env.GITHUB_RUN_NUMBER ?? 'DEV',
 	imageIdentifier: process.env.IMAGE_DIGEST ?? 'DEV',
 	scaleEcsToZero: true,
+	forwardLogsToCloudWatch: true,
 	riffRaffProjectName,
 });
 

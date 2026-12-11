@@ -14,4 +14,22 @@ describe('The cdk-playground infrastructure definition', () => {
 		});
 		expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
 	});
+
+	it('matches the snapshot for the developer playground stack', () => {
+		const app = new App({ outdir: '/tmp/cdk.out' });
+		const stack = new CdkPlayground(
+			app,
+			'CdkPlaygroundDeveloperPlayground-CODE',
+			{
+				stack: 'playground',
+				domainName: 'cdk-playground.code.dev-guardianapis.com',
+				buildIdentifier: 'TEST',
+				imageIdentifier: 'sha256:12345',
+				scaleEcsToZero: true,
+				forwardLogsToCloudWatch: true,
+				riffRaffProjectName: 'devx::cdk-playground',
+			},
+		);
+		expect(Template.fromStack(stack).toJSON()).toMatchSnapshot();
+	});
 });

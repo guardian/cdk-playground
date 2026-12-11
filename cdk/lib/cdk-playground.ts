@@ -1,10 +1,18 @@
 import { AccessScope } from '@guardian/cdk/lib/constants/access';
-import { GuStack, type GuStackProps } from '@guardian/cdk/lib/constructs/core';
+import {
+	GuLoggingStreamNameParameter,
+	GuStack,
+	type GuStackProps,
+} from '@guardian/cdk/lib/constructs/core';
 import { GuCname } from '@guardian/cdk/lib/constructs/dns';
 import { GuLoadBalancedAppExperimental } from '@guardian/cdk/lib/experimental/patterns/gu-load-balanced-app';
 import type { App } from 'aws-cdk-lib';
-import { Duration } from 'aws-cdk-lib';
+import { ArnFormat, Duration, RemovalPolicy } from 'aws-cdk-lib';
 import { InstanceClass, InstanceSize, InstanceType } from 'aws-cdk-lib/aws-ec2';
+import { Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
+import { Stream } from 'aws-cdk-lib/aws-kinesis';
+import { LogGroup, LogStream, RetentionDays } from 'aws-cdk-lib/aws-logs';
+import { CfnPipe } from 'aws-cdk-lib/aws-pipes';
 
 interface CdkPlaygroundProps extends Omit<GuStackProps, 'stage'> {
 	/**
@@ -33,6 +41,11 @@ interface CdkPlaygroundProps extends Omit<GuStackProps, 'stage'> {
 	 * Run zero ECS tasks and send all traffic to EC2.
 	 */
 	scaleEcsToZero?: boolean;
+
+	/**
+	 * Copy the application's logs from the account's logging Kinesis stream into a CloudWatch log group.
+	 */
+	forwardLogsToCloudWatch?: boolean;
 }
 
 export class CdkPlayground extends GuStack {
@@ -48,6 +61,7 @@ export class CdkPlayground extends GuStack {
 			imageIdentifier,
 			domainName: ec2AppDomainName,
 			scaleEcsToZero = false,
+			forwardLogsToCloudWatch = false,
 		} = props;
 
 		const ec2App = 'cdk-playground';
@@ -106,5 +120,78 @@ export class CdkPlayground extends GuStack {
 			domainName: ec2AppDomainName,
 			resourceRecord: loadBalancer.loadBalancerDnsName,
 		});
+
+		if (forwardLogsToCloudWatch) {
+			const loggingStream = Stream.fromStreamArn(
+				this,
+				'LoggingStream',
+				this.formatArn({
+					service: 'kinesis',
+					resource: 'stream',
+					resourceName:
+						GuLoggingStreamNameParameter.getInstance(this).valueAsString,
+				}),
+			);
+
+			const logGroup = new LogGroup(this, 'ForwardedLogs', {
+				logGroupName: `/kinesis-forwarded/${this.stack}/${this.stage}/${ec2App}`,
+				retention: RetentionDays.ONE_WEEK,
+				removalPolicy: RemovalPolicy.DESTROY,
+			});
+
+			const logStream = new LogStream(this, 'ForwardedLogsStream', {
+				logGroup,
+				logStreamName: 'kinesis',
+				removalPolicy: RemovalPolicy.DESTROY,
+			});
+
+			const pipeRole = new Role(this, 'LogForwarderPipeRole', {
+				assumedBy: new ServicePrincipal('pipes.amazonaws.com'),
+			});
+			loggingStream.grantRead(pipeRole);
+			logGroup.grantWrite(pipeRole);
+
+			const pipe = new CfnPipe(this, 'LogForwarderPipe', {
+				roleArn: pipeRole.roleArn,
+				source: loggingStream.streamArn,
+				sourceParameters: {
+					kinesisStreamParameters: {
+						startingPosition: 'LATEST',
+						// The default (-1) retries forever, blocking the shard
+						maximumRetryAttempts: 3,
+					},
+					filterCriteria: {
+						filters: [
+							{
+								pattern: JSON.stringify({
+									data: {
+										stack: [this.stack],
+										stage: [this.stage],
+										app: [ec2App],
+										// Excludes records shipped from CloudWatch, which could otherwise loop back through this pipe
+										ShippedBy: ['devx-logs'],
+									},
+								}),
+							},
+						],
+					},
+				},
+				target: this.formatArn({
+					service: 'logs',
+					resource: 'log-group',
+					resourceName: logGroup.logGroupName,
+					arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+				}),
+				targetParameters: {
+					// Without a template the message would be the Kinesis envelope with base64 data
+					inputTemplate: '{"data": <$.data>}',
+					cloudWatchLogsParameters: {
+						logStreamName: logStream.logStreamName,
+					},
+				},
+			});
+			// Pipe creation validates the role, so its policy must be attached first
+			pipe.node.addDependency(pipeRole);
+		}
 	}
 }
