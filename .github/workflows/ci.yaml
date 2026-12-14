@@ -1,14 +1,63 @@
 name: CI
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
   push:
     branches:
       - main
 jobs:
+
+  find-ci:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run-id: ${{ steps.find.outputs.run-id }}
+      artifact-id: ${{ steps.find.outputs.artifact-id }}
+    steps:
+      - name: Find a successful build for this PR revision
+        id: find
+        if: ${{ github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'deploy-to-code' }}
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+            const name = `cloudformation-templates-${pr.number}-${pr.head.sha}-${pr.base.sha}`;
+            const artifacts = github.paginate.iterator(github.rest.actions.listArtifactsForRepo, {
+              owner, repo, name, per_page: 100
+            });
+            for await (const response of artifacts) {
+              for (const artifact of response.data) {
+                if (artifact.expired || !artifact.created_at || artifact.name !== name || !artifact.workflow_run) continue;
+                const runId = artifact.workflow_run.id;
+                if (runId === context.runId) continue;
+                const { data: run } = await github.rest.actions.getWorkflowRun({
+                  owner, repo, run_id: runId
+                });
+                if (run.path !== '.github/workflows/ci.yaml' ||
+                    run.event !== 'pull_request' || run.status !== 'completed') continue;
+                const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                  owner, repo, run_id: runId, filter: 'latest', per_page: 100
+                });
+                const ci = jobs.find(job => job.name === 'ci' && job.conclusion === 'success');
+                if (!ci || artifact.created_at < ci.started_at || artifact.created_at > ci.completed_at) continue;
+                core.setOutput('run-id', String(runId));
+                core.setOutput('artifact-id', String(artifact.id));
+                core.info(`Reusing CI artifact ${artifact.id} from run ${runId}`);
+                return;
+              }
+            }
+            core.info('No matching successful CI artifact found; running CI.');
+
+
+
+
+
   facts:
-    runs-on: ubuntu-slim
-    permissions: {} # This job doesn't need any permissions. Explicitly set it to an empty object to avoid inheriting any default permissions of the workflow.
+    runs-on: ubuntu-latest
+    permissions: { }
     outputs:
       branchName: ${{ steps.get-build-facts.outputs.branchName }}
       buildNumber: ${{ steps.get-build-facts.outputs.buildNumber }}
@@ -22,17 +71,28 @@ jobs:
       - uses: guardian/actions-build-facts@v0.0.1
         id: get-build-facts
 
-  ci-image:
+  ci:
     runs-on: ubuntu-24.04-arm
-    needs: [facts]
+    needs:
+      - facts
+      - find-ci
+    if: ${{ needs.find-ci.outputs.artifact-id == '' }}
+    outputs:
+      artifact-id: ${{ steps.upload-templates.outputs.artifact-id }}
     permissions:
       contents: read
-      id-token: write # Required to exchange for AWS credentials using OIDC
-      pull-requests: write # Required by guardian/actions-ecr to comment on PRs
-    outputs:
-      imageDigest: ${{ steps.publish-image.outputs.imageDigest }}
+      id-token: write
+      pull-requests: write
+
     steps:
       - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.tool-versions'
+          cache: npm
+          cache-dependency-path: 'cdk/package-lock.json'
+
       - uses: guardian/setup-scala@v2
       - name: Build Docker image
         env:
@@ -48,30 +108,6 @@ jobs:
           app: cdk-playground
           roleArn: ${{ secrets.GU_ARTIFACTS_ROLE_ARN }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
-  CI:
-    runs-on: ubuntu-latest
-    needs:
-      - facts
-      - ci-image
-    permissions:
-      contents: read
-
-      # These permissions are required by guardian/actions-riff-raff...
-      id-token: write # ...to exchange an OIDC JWT ID token for AWS credentials
-      pull-requests: write #...to comment on PRs
-
-    steps:
-      # Checkout the branch
-      - uses: actions/checkout@v7.0.1
-
-      # Node is needed for CDK
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: '.tool-versions'
-          cache: npm
-          cache-dependency-path: 'cdk/package-lock.json'
-
-      - uses: guardian/setup-scala@v2
 
       - run: npm ci
         working-directory: cdk
@@ -83,13 +119,16 @@ jobs:
 
           - name: CDK test
             working-directory: cdk
-            run: npm run test
+            run: npm run test -- --runInBand
 
           - name: CDK synth
             working-directory: cdk
             env:
-              IMAGE_DIGEST: ${{ needs.ci-image.outputs.imageDigest }}
-            run: npm run synth
+              IMAGE_DIGEST: ${{ steps.publish-image.outputs.imageDigest }}
+            run: |
+              test -n "$IMAGE_DIGEST"
+              npx --no-install cdk synth CdkPlaygroundLambda-CODE --path-metadata false --version-reporting false > ../lambda/cdk-playground-lambda.template.yaml
+              npx --no-install cdk synth CdkPlaygroundEcs-CODE --path-metadata false --version-reporting false > ../lambda/cdk-playground-ecs.template.yaml
 
           - name: Build event-forwarder
             working-directory: cdk
@@ -110,19 +149,73 @@ jobs:
               mkdir -p dist/cdk-playground
               mv target/cdk-playground_1.0-SNAPSHOT_all.deb "dist/cdk-playground/cdk-playground-$GITHUB_RUN_NUMBER.deb"
 
-      # Upload our build artifacts to Riff-Raff (well, S3)
-      - uses: guardian/actions-riff-raff@v4
+      - name: Upload CloudFormation templates
+        id: upload-templates
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v7
         with:
-          projectName: devx::cdk-playground
-          githubToken: ${{ secrets.GITHUB_TOKEN }}
-          roleArn: ${{ secrets.GU_RIFF_RAFF_ROLE_ARN }}
-          configPath: cdk/cdk.out/devx::cdk-playground/riff-raff.yaml
-          contentDirectories: |
-            cdk.out:
-              - cdk/cdk.out
-            cdk-playground:
-              - dist/cdk-playground
-            cdk-playground-lambda:
-              - lambda/cdk-playground-lambda.zip
-            event-forwarder:
-              - cdk/dist/event-forwarder.zip
+          name: cloudformation-templates-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
+          path: |
+            lambda/cdk-playground-lambda.template.yaml
+            lambda/cdk-playground-ecs.template.yaml
+          if-no-files-found: error
+          overwrite: true
+
+  cd:
+    runs-on: ubuntu-latest
+    needs: [find-ci, ci]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'deploy-to-code' && needs.find-ci.result == 'success' && (needs.find-ci.outputs.artifact-id != '' || needs.ci.result == 'success') }}
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      pull-requests: write
+    steps:
+      - name: Download CloudFormation templates
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.find-ci.outputs.artifact-id || needs.ci.outputs.artifact-id }}
+          run-id: ${{ needs.find-ci.outputs.run-id || github.run_id }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: lambda
+
+      - name: Verify CloudFormation templates
+        run: |
+          test -s lambda/cdk-playground-lambda.template.yaml
+          test -s lambda/cdk-playground-ecs.template.yaml
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.CDK_ECS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-1
+
+      - name: Deploy Lambda stack
+        id: deploy-lambda
+        uses: aws-actions/aws-cloudformation-github-deploy@v2.2.0
+        with:
+          name: deploy-CODE-cdk-playground-lambda
+          template: lambda/cdk-playground-lambda.template.yaml
+          capabilities: CAPABILITY_NAMED_IAM
+
+      - name: Deploy ECS stack
+        id: deploy-ecs
+        uses: aws-actions/aws-cloudformation-github-deploy@v2.2.0
+        with:
+          name: deploy-CODE-cdk-playground-ecs
+          template: lambda/cdk-playground-ecs.template.yaml
+          capabilities: CAPABILITY_NAMED_IAM
+          parameter-overrides: RiffRaffDeploymentId=github-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Remove deployment label
+        if: ${{ steps.deploy-lambda.outcome == 'success' && steps.deploy-ecs.outcome == 'success' }}
+        uses: actions/github-script@v9
+        with:
+          script: |
+            await github.rest.issues.removeLabel({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              name: 'deploy-to-code'
+            });
