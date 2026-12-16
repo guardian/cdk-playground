@@ -273,7 +273,11 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
             "Ref": "ECSManagedInstancesRole1E652558"
           }
         ]
-      }
+      },
+      "DependsOn": [
+        "ECSInstanceRolePolicyD0240271",
+        "ECSManagedInstancesRole1E652558"
+      ]
     },
     "ECSInfrastructureRoleE492121F": {
       "Type": "AWS::IAM::Role",
@@ -416,7 +420,10 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
             "Value": "CODE"
           }
         ]
-      }
+      },
+      "DependsOn": [
+        "ECSInstanceProfileBA4A4DA9"
+      ]
     },
     "EcsTaskDefinitionTaskRoleB7B6D8DD": {
       "Type": "AWS::IAM::Role",
@@ -969,8 +976,6 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         }
       },
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-        "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ListenerCdkplaygroundA8D9CA6F",
         "ManagedInstancesCapacityProviderC2946447"
@@ -1019,8 +1024,6 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "ServiceNamespace": "ecs"
       },
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-        "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ManagedInstancesCapacityProviderC2946447"
       ]
