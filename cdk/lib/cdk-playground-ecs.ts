@@ -6,15 +6,7 @@ import type { App } from 'aws-cdk-lib';
 import { Duration, Size } from 'aws-cdk-lib';
 import { BurstablePerformance } from 'aws-cdk-lib/aws-ec2';
 
-interface CdkPlaygroundEcsProps extends Omit<GuStackProps, 'stack' | 'stage'> {
-	/**
-	 * Which image to run.
-	 * This should be the image digest (e.g. 'sha256:abc123') to ensure immutable deployments.
-	 *
-	 * @see https://docs.docker.com/dhi/core-concepts/digests
-	 */
-	imageIdentifier: string;
-}
+type CdkPlaygroundEcsProps = Omit<GuStackProps, 'stack' | 'stage'>;
 
 // For now, we provision all of this infrastructure via constructs as part of this repo.
 // Once we've figured out the details we'd aim to provide this to users via a GuCDK pattern instead.
@@ -27,7 +19,6 @@ export class CdkPlaygroundEcs extends GuStack {
 			env: { region: 'eu-west-1' },
 		});
 
-		const { imageIdentifier } = props;
 		const app = 'cdk-playground';
 		const domainName = 'cdk-playground-ecs.code.dev-gutools.co.uk';
 
@@ -40,7 +31,11 @@ export class CdkPlaygroundEcs extends GuStack {
 			},
 			monitoringConfiguration: { noMonitoring: true },
 			ecsProps: {
-				imageIdentifier,
+				imageIdentifier: {
+					parameterized: true,
+					initial:
+						'sha256:534ef59a005e21da985945c5184fe3c7d8744aefc981739d174ea68ef960e755',
+				},
 				memoryLimitMiB: 2048,
 				cpu: 1024,
 				repositoryName: 'guardian/cdk-playground/cdk-playground',
@@ -48,11 +43,16 @@ export class CdkPlaygroundEcs extends GuStack {
 					minimumTasks: 1,
 					maximumTasks: 2,
 				},
-				instancesRequirements: {
-					memoryMin: Size.mebibytes(2048),
-					burstablePerformance: BurstablePerformance.REQUIRED,
-					vCpuCountMin: 1,
-					allowedInstanceTypes: ['t4g.*'],
+				managedInstancesCapacityProviders: {
+					activeProvider: {
+						versionName: '',
+						instanceRequirements: {
+							memoryMin: Size.mebibytes(2048),
+							burstablePerformance: BurstablePerformance.REQUIRED,
+							vCpuCountMin: 1,
+							allowedInstanceTypes: ['t4g.*'],
+						},
+					},
 				},
 			},
 		});

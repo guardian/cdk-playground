@@ -27,7 +27,6 @@ new CdkPlaygroundLambda(app, 'CdkPlaygroundLambda-CODE', {
 
 new CdkPlaygroundEcs(app, 'CdkPlaygroundEcs-CODE', {
 	cloudFormationStackName: 'deploy-CODE-cdk-playground-ecs',
-	imageIdentifier: process.env.IMAGE_DIGEST ?? 'DEV',
 	riffRaffProjectName,
 });
 

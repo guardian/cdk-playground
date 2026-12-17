@@ -6,6 +6,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
       "GuSubnetListParameter",
       "GuSubnetListParameter",
       "GuLoadBalancedAppExperimental",
+      "GuParameter",
       "GuRepository",
       "GuArtifactsAccountId",
       "GuLoggingStreamNameParameter",
@@ -39,6 +40,10 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
       "Type": "AWS::SSM::Parameter::Value<List<AWS::EC2::Subnet::Id>>",
       "Default": "/account/vpc/primary/subnets/private",
       "Description": "A list of private subnets"
+    },
+    "ImageDigest": {
+      "Type": "String",
+      "Default": "sha256:534ef59a005e21da985945c5184fe3c7d8744aefc981739d174ea68ef960e755"
     },
     "ArtifactsAccountId": {
       "Type": "AWS::SSM::Parameter::Value<String>",
@@ -273,7 +278,11 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
             "Ref": "ECSManagedInstancesRole1E652558"
           }
         ]
-      }
+      },
+      "DependsOn": [
+        "ECSInstanceRolePolicyD0240271",
+        "ECSManagedInstancesRole1E652558"
+      ]
     },
     "ECSInfrastructureRoleE492121F": {
       "Type": "AWS::IAM::Role",
@@ -416,7 +425,10 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
             "Value": "CODE"
           }
         ]
-      }
+      },
+      "DependsOn": [
+        "ECSInstanceProfileBA4A4DA9"
+      ]
     },
     "EcsTaskDefinitionTaskRoleB7B6D8DD": {
       "Type": "AWS::IAM::Role",
@@ -505,7 +517,10 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
                   {
                     "Ref": "AWS::URLSuffix"
                   },
-                  "/guardian/cdk-playground/cdk-playground@sha256:12345"
+                  "/guardian/cdk-playground/cdk-playground@",
+                  {
+                    "Ref": "ImageDigest"
+                  }
                 ]
               ]
             },
@@ -969,8 +984,6 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         }
       },
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-        "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ListenerCdkplaygroundA8D9CA6F",
         "ManagedInstancesCapacityProviderC2946447"
@@ -1019,8 +1032,6 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "ServiceNamespace": "ecs"
       },
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9",
-        "ECSManagedInstancesRole1E652558",
         "EcsTaskDefinitionTaskRoleB7B6D8DD",
         "ManagedInstancesCapacityProviderC2946447"
       ]

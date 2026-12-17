@@ -126,3 +126,19 @@ jobs:
               - lambda/cdk-playground-lambda.zip
             event-forwarder:
               - cdk/dist/event-forwarder.zip
+
+      - name: Configure ECS image digest deployment
+        env:
+          IMAGE_DIGEST: ${{ needs.ci-image.outputs.imageDigest }}
+        run: sed -i "s|__IMAGE_DIGEST__|${IMAGE_DIGEST}|g" cdk/riff-raff-ecs.yaml
+
+      - name: Upload ECS image digest deployment
+        uses: guardian/actions-riff-raff@v4
+        with:
+          projectName: devx::cdk-playground-multi-repo-experiment
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          roleArn: ${{ secrets.GU_RIFF_RAFF_ROLE_ARN }}
+          configPath: cdk/riff-raff-ecs.yaml
+          contentDirectories: |
+            cdk.out:
+              - cdk/cdk.out
