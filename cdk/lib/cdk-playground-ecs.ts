@@ -48,11 +48,16 @@ export class CdkPlaygroundEcs extends GuStack {
 					minimumTasks: 1,
 					maximumTasks: 2,
 				},
-				instancesRequirements: {
-					memoryMin: Size.mebibytes(2048),
-					burstablePerformance: BurstablePerformance.REQUIRED,
-					vCpuCountMin: 1,
-					allowedInstanceTypes: ['t4g.*'],
+				managedInstancesCapacityProviders: {
+					activeProvider: {
+						versionName: '', // Intentionally left empty to avoid replacing the existing capacity provider
+						instanceRequirements: {
+							memoryMin: Size.mebibytes(2048),
+							burstablePerformance: BurstablePerformance.REQUIRED,
+							vCpuCountMin: 1,
+							allowedInstanceTypes: ['t4g.*'],
+						},
+					},
 				},
 			},
 		});
