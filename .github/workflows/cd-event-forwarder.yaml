@@ -1,0 +1,42 @@
+name: Event Forwarder CI
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches:
+      - aa/cfn-event-forwarder
+jobs:
+  CI:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.tool-versions'
+          cache: npm
+          cache-dependency-path: 'cdk/package-lock.json'
+
+      - working-directory: cdk
+        run: |
+          npm ci
+          npm run synth EventForwarder-CODE
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ secrets.EVENT_FORWARDER_ROLE_ARN }}
+          aws-region: eu-west-1
+          mask-aws-account-id: 'true'
+
+      - name: Deploy Stack
+        uses: aws-actions/aws-cloudformation-github-deploy@v2.5.0
+        with:
+          name: deploy-CODE-event-forwarder
+          template: cdk/cdk.out/EventForwarder-CODE.template.json
+          role-arn: ${{ secrets.EVENT_FORWARDER_CFN_ROLE_ARN }}
+          capabilities: CAPABILITY_NAMED_IAM

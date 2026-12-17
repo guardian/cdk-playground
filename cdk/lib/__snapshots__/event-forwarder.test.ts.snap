@@ -9,6 +9,11 @@ exports[`The EventForwarder stack matches the snapshot for CODE 1`] = `
     ],
     "gu:cdk:version": "TEST",
   },
+  "Outputs": {
+    "test": {
+      "Value": "test",
+    },
+  },
   "Parameters": {
     "DistributionBucketName": {
       "Default": "/account/services/artifact.bucket",
