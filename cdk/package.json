@@ -4,8 +4,8 @@
 	"private": true,
 	"scripts": {
 		"build": "tsc",
-		"test": "jest",
-		"test-update": "jest --updateSnapshot",
+		"test": "NODE_ENV=test node --test --require ts-node/register lib/*.test.ts",
+		"test-update": "NODE_ENV=test node --test --test-update-snapshots --require ts-node/register lib/*.test.ts",
 		"format": "prettier --write \"{lib,bin}/**/*.ts\"",
 		"lint": "eslint lib/** bin/** --no-error-on-unmatched-pattern",
 		"synth": "cdk synth --path-metadata false --version-reporting false",
@@ -22,27 +22,13 @@
 		"@guardian/eslint-config": "16.0.0",
 		"@guardian/prettier": "11.0.0",
 		"@types/aws-lambda": "8.10.164",
-		"@types/jest": "^30.0.0",
 		"@types/node": "26.6.6",
 		"esbuild": "0.28.2",
 		"eslint": "9.39.2",
 		"eslint-plugin-prettier": "5.5.7",
-		"jest": "^30.5.2",
 		"source-map-support": "^0.5.20",
-		"ts-jest": "29.4.15",
 		"ts-node": "^10.9.2",
 		"typescript": "5.9.3"
 	},
-	"prettier": "@guardian/prettier",
-	"jest": {
-		"testMatch": [
-			"<rootDir>/lib/**/*.test.ts"
-		],
-		"transform": {
-			"^.+\\.tsx?$": "ts-jest"
-		},
-		"setupFilesAfterEnv": [
-			"./jest.setup.js"
-		]
-	}
+	"prettier": "@guardian/prettier"
 }

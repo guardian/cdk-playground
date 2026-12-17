@@ -3,7 +3,6 @@ import prettier from 'eslint-plugin-prettier';
 
 export default [
 	...guardian.configs.recommended,
-	...guardian.configs.jest,
 	{
 		plugins: {
 			prettier,
