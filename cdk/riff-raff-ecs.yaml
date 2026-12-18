@@ -1,0 +1,12 @@
+allowedStages:
+  - CODE
+deployments:
+  cfn-eu-west-1-deploy-cdk-playground-ecs-image-digest:
+    type: image-digest-cloudformation-parameter
+    regions:
+      - eu-west-1
+    stacks:
+      - deploy
+    app: cdk-playground-ecs
+    parameters:
+      imageDigest: __IMAGE_DIGEST__

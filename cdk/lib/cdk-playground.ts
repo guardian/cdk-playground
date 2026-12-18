@@ -3,8 +3,13 @@ import { GuStack, type GuStackProps } from '@guardian/cdk/lib/constructs/core';
 import { GuCname } from '@guardian/cdk/lib/constructs/dns';
 import { GuLoadBalancedAppExperimental } from '@guardian/cdk/lib/experimental/patterns/gu-load-balanced-app';
 import type { App } from 'aws-cdk-lib';
-import { Duration } from 'aws-cdk-lib';
-import { InstanceClass, InstanceSize, InstanceType } from 'aws-cdk-lib/aws-ec2';
+import { Duration, Size } from 'aws-cdk-lib';
+import {
+	BurstablePerformance,
+	InstanceClass,
+	InstanceSize,
+	InstanceType,
+} from 'aws-cdk-lib/aws-ec2';
 
 interface CdkPlaygroundProps extends Omit<GuStackProps, 'stack' | 'stage'> {
 	/**
@@ -79,6 +84,17 @@ export class CdkPlayground extends GuStack {
 				scaling: {
 					minimumTasks: 1,
 					maximumTasks: 2,
+				},
+				managedInstancesCapacityProviders: {
+					activeProvider: {
+						versionName: '',
+						instanceRequirements: {
+							memoryMin: Size.mebibytes(2048),
+							burstablePerformance: BurstablePerformance.REQUIRED,
+							vCpuCountMin: 1,
+							allowedInstanceTypes: ['t4g.*'],
+						},
+					},
 				},
 			},
 			targetGroupWeights: {
