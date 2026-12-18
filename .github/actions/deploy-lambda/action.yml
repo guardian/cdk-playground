@@ -1,0 +1,54 @@
+name: Deploy Lambda code
+description: Upload a Lambda zip to S3 and point the function at it via UpdateFunctionCode
+inputs:
+  role-arn:
+    description: IAM role to assume via GitHub OIDC
+    required: true
+  region:
+    description: AWS region of the bucket and function
+    required: true
+  zip-path:
+    description: Path to the zip in the workspace
+    required: true
+  bucket:
+    description: Artifact bucket name
+    required: true
+  s3-key:
+    description: Object key to upload to
+    required: true
+  function-name:
+    description: Lambda function name or ARN
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ inputs.role-arn }}
+        aws-region: ${{ inputs.region }}
+        mask-aws-account-id: true
+
+    - name: Upload and update Lambda
+      shell: bash
+      env:
+        ZIP_PATH: ${{ inputs.zip-path }}
+        BUCKET: ${{ inputs.bucket }}
+        S3_KEY: ${{ inputs.s3-key }}
+        FUNCTION_NAME: ${{ inputs.function-name }}
+      run: |
+        set -euo pipefail
+
+        aws s3api put-object \
+          --bucket "$BUCKET" \
+          --key "$S3_KEY" \
+          --body "$ZIP_PATH" \
+          --tagging "allow-deletion-by-lifecycle-rule=true"
+
+        aws lambda update-function-code \
+          --function-name "$FUNCTION_NAME" \
+          --s3-bucket "$BUCKET" \
+          --s3-key "$S3_KEY" \
+          --query '{FunctionName: FunctionName, CodeSha256: CodeSha256}'
+
+        aws lambda wait function-updated --function-name "$FUNCTION_NAME"
+        echo "Lambda $FUNCTION_NAME updated from s3://$BUCKET/$S3_KEY"

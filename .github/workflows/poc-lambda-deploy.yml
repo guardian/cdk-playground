@@ -1,0 +1,28 @@
+name: PoC Lambda deploy
+on:
+  push:
+    branches:
+      - a777m/lambda-deploy-action-poc
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Zip lambda
+        working-directory: lambda
+        run: zip cdk-playground-lambda.zip handler.js
+
+      - uses: ./.github/actions/deploy-lambda
+        with:
+          role-arn: ${{ secrets.POC_LAMBDA_DEPLOY_ROLE_ARN }}
+          region: eu-west-1
+          zip-path: lambda/cdk-playground-lambda.zip
+          bucket: ${{ secrets.POC_LAMBDA_BUCKET }}
+          s3-key: deploy/CODE/cdk-playground-lambda/cdk-playground-lambda.zip
+          function-name: ${{ secrets.POC_LAMBDA_FUNCTION_NAME }}
