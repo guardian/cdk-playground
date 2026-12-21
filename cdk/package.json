@@ -22,7 +22,7 @@
 		"@guardian/eslint-config": "16.0.0",
 		"@guardian/prettier": "11.0.0",
 		"@types/aws-lambda": "8.10.165",
-		"@types/node": "26.6.6",
+		"@types/node": "26.6.12",
 		"esbuild": "0.28.2",
 		"eslint": "9.39.2",
 		"eslint-plugin-prettier": "5.5.7",
