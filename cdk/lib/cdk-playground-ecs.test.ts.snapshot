@@ -9,7 +9,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
       "GuRepository",
       "GuArtifactsAccountId",
       "GuLoggingStreamNameParameter",
-      "GuHttpsEgressSecurityGroup",
+      "GuSecurityGroup",
       "GuECSManagedInstanceRoleExperimental",
       "GuECSInstanceRolePolicyForManagedInstancesExperimental",
       "GuRiffRaffDeploymentIdParameterExperimental",
@@ -98,10 +98,10 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         ]
       }
     },
-    "GuHttpsEgressSecurityGroupCdkplaygroundecs59F0C490": {
+    "EcsTasksSecurityGroupCdkplaygroundEFD5A001": {
       "Type": "AWS::EC2::SecurityGroup",
       "Properties": {
-        "GroupDescription": "Allow all outbound HTTPS traffic",
+        "GroupDescription": "GuCDK pattern security group for load-balanced ECS tasks",
         "SecurityGroupEgress": [
           {
             "CidrIp": "0.0.0.0/0",
@@ -114,7 +114,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "Tags": [
           {
             "Key": "App",
-            "Value": "cdk-playground-ecs"
+            "Value": "cdk-playground"
           },
           {
             "Key": "gu:cdk:version",
@@ -142,14 +142,14 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         }
       }
     },
-    "GuHttpsEgressSecurityGroupCdkplaygroundecsfromCdkPlaygroundEcsCODELoadBalancerCdkplaygroundSecurityGroup658128409000DE48CFEB": {
+    "EcsTasksSecurityGroupCdkplaygroundfromCdkPlaygroundEcsCODELoadBalancerCdkplaygroundSecurityGroup65812840900093A144FC": {
       "Type": "AWS::EC2::SecurityGroupIngress",
       "Properties": {
         "Description": "Load balancer to target",
         "FromPort": 9000,
         "GroupId": {
           "Fn::GetAtt": [
-            "GuHttpsEgressSecurityGroupCdkplaygroundecs59F0C490",
+            "EcsTasksSecurityGroupCdkplaygroundEFD5A001",
             "GroupId"
           ]
         },
@@ -382,7 +382,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
               "SecurityGroups": [
                 {
                   "Fn::GetAtt": [
-                    "GuHttpsEgressSecurityGroupCdkplaygroundecs59F0C490",
+                    "EcsTasksSecurityGroupCdkplaygroundEFD5A001",
                     "GroupId"
                   ]
                 }
@@ -934,7 +934,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
             "SecurityGroups": [
               {
                 "Fn::GetAtt": [
-                  "GuHttpsEgressSecurityGroupCdkplaygroundecs59F0C490",
+                  "EcsTasksSecurityGroupCdkplaygroundEFD5A001",
                   "GroupId"
                 ]
               }
@@ -1236,13 +1236,13 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         }
       }
     },
-    "LoadBalancerCdkplaygroundSecurityGrouptoCdkPlaygroundEcsCODEGuHttpsEgressSecurityGroupCdkplaygroundecsD24FE46B9000F65AA812": {
+    "LoadBalancerCdkplaygroundSecurityGrouptoCdkPlaygroundEcsCODEEcsTasksSecurityGroupCdkplaygroundA8D2F49E90006B87F4E1": {
       "Type": "AWS::EC2::SecurityGroupEgress",
       "Properties": {
         "Description": "Load balancer to target",
         "DestinationSecurityGroupId": {
           "Fn::GetAtt": [
-            "GuHttpsEgressSecurityGroupCdkplaygroundecs59F0C490",
+            "EcsTasksSecurityGroupCdkplaygroundEFD5A001",
             "GroupId"
           ]
         },
