@@ -80,6 +80,12 @@ export class CdkPlayground extends GuStack {
 					minimumTasks: 1,
 					maximumTasks: 2,
 				},
+				managedInstancesCapacityProviders: {
+					activeProvider: {
+						versionName: '',
+						// Default instance requirements
+					},
+				},
 			},
 			targetGroupWeights: {
 				ec2: 1,
