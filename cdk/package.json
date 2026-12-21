@@ -24,7 +24,7 @@
 		"@types/aws-lambda": "8.10.165",
 		"@types/node": "26.6.12",
 		"esbuild": "0.28.2",
-		"eslint": "9.39.2",
+		"eslint": "10.17.0",
 		"eslint-plugin-prettier": "5.5.7",
 		"source-map-support": "^0.5.20",
 		"ts-node": "^10.9.2",
