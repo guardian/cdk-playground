@@ -60,6 +60,7 @@ export class CdkPlaygroundEcs extends GuStack {
 					},
 				},
 			},
+			constructIdScope: 'app',
 		});
 
 		new GuCname(this, 'EcsDns', {
