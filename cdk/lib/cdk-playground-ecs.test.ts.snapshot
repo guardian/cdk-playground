@@ -163,7 +163,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "ToPort": 9000
       }
     },
-    "ECSManagedInstancesRole1E652558": {
+    "ECSManagedInstancesRoleCdkplaygroundBC2ED3BB": {
       "Type": "AWS::IAM::Role",
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -182,6 +182,10 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
           "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
         ],
         "Tags": [
+          {
+            "Key": "App",
+            "Value": "cdk-playground"
+          },
           {
             "Key": "gu:cdk:version",
             "Value": "TEST"
@@ -205,7 +209,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         ]
       }
     },
-    "ECSInstanceRolePolicyD0240271": {
+    "ECSInstanceRolePolicyCdkplayground9A0AEAA4": {
       "Type": "AWS::IAM::Policy",
       "Properties": {
         "PolicyDocument": {
@@ -257,29 +261,29 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
           ],
           "Version": "2012-10-17"
         },
-        "PolicyName": "ECSInstanceRolePolicyD0240271",
+        "PolicyName": "ECSInstanceRolePolicyCdkplayground9A0AEAA4",
         "Roles": [
           {
-            "Ref": "ECSManagedInstancesRole1E652558"
+            "Ref": "ECSManagedInstancesRoleCdkplaygroundBC2ED3BB"
           }
         ]
       }
     },
-    "ECSInstanceProfileBA4A4DA9": {
+    "ECSInstanceProfileCdkplayground4CFCD24B": {
       "Type": "AWS::IAM::InstanceProfile",
       "Properties": {
         "Roles": [
           {
-            "Ref": "ECSManagedInstancesRole1E652558"
+            "Ref": "ECSManagedInstancesRoleCdkplaygroundBC2ED3BB"
           }
         ]
       },
       "DependsOn": [
-        "ECSInstanceRolePolicyD0240271",
-        "ECSManagedInstancesRole1E652558"
+        "ECSInstanceRolePolicyCdkplayground9A0AEAA4",
+        "ECSManagedInstancesRoleCdkplaygroundBC2ED3BB"
       ]
     },
-    "ECSInfrastructureRoleE492121F": {
+    "ECSInfrastructureRoleCdkplayground6F937815": {
       "Type": "AWS::IAM::Role",
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -311,7 +315,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
                   "Effect": "Allow",
                   "Resource": {
                     "Fn::GetAtt": [
-                      "ECSManagedInstancesRole1E652558",
+                      "ECSManagedInstancesRoleCdkplaygroundBC2ED3BB",
                       "Arn"
                     ]
                   }
@@ -346,7 +350,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         ]
       }
     },
-    "ManagedInstancesCapacityProviderC2946447": {
+    "ManagedInstancesCapacityProviderCdkplayground557F424D": {
       "Type": "AWS::ECS::CapacityProvider",
       "Properties": {
         "ClusterName": {
@@ -355,14 +359,14 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "ManagedInstancesProvider": {
           "InfrastructureRoleArn": {
             "Fn::GetAtt": [
-              "ECSInfrastructureRoleE492121F",
+              "ECSInfrastructureRoleCdkplayground6F937815",
               "Arn"
             ]
           },
           "InstanceLaunchTemplate": {
             "Ec2InstanceProfileArn": {
               "Fn::GetAtt": [
-                "ECSInstanceProfileBA4A4DA9",
+                "ECSInstanceProfileCdkplayground4CFCD24B",
                 "Arn"
               ]
             },
@@ -422,10 +426,10 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         ]
       },
       "DependsOn": [
-        "ECSInstanceProfileBA4A4DA9"
+        "ECSInstanceProfileCdkplayground4CFCD24B"
       ]
     },
-    "EcsTaskDefinitionTaskRoleB7B6D8DD": {
+    "EcsTaskDefinitionCdkplaygroundTaskRole4637C2D0": {
       "Type": "AWS::IAM::Role",
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -468,7 +472,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         ]
       }
     },
-    "EcsTaskDefinition63157ED3": {
+    "EcsTaskDefinitionCdkplayground639BC629": {
       "Type": "AWS::ECS::TaskDefinition",
       "Properties": {
         "ContainerDefinitions": [
@@ -578,7 +582,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
               "LogDriver": "awslogs",
               "Options": {
                 "awslogs-group": {
-                  "Ref": "EcsTaskDefinitionLogShippingLogGroup0E405BD0"
+                  "Ref": "EcsTaskDefinitionCdkplaygroundLogShippingLogGroup274C8067"
                 },
                 "awslogs-stream-prefix": "deploy/CODE/cdk-playground/devx-logs-sidecar",
                 "awslogs-region": "eu-west-1"
@@ -599,11 +603,11 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "Cpu": "1024",
         "ExecutionRoleArn": {
           "Fn::GetAtt": [
-            "EcsTaskDefinitionExecutionRoleBE450C73",
+            "EcsTaskDefinitionCdkplaygroundExecutionRole76D88925",
             "Arn"
           ]
         },
-        "Family": "CdkPlaygroundEcsCODEEcsTaskDefinitionF3F230E3",
+        "Family": "CdkPlaygroundEcsCODEEcsTaskDefinitionCdkplayground0927D248",
         "Memory": "2048",
         "NetworkMode": "awsvpc",
         "RequiresCompatibilities": [
@@ -641,7 +645,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         ],
         "TaskRoleArn": {
           "Fn::GetAtt": [
-            "EcsTaskDefinitionTaskRoleB7B6D8DD",
+            "EcsTaskDefinitionCdkplaygroundTaskRole4637C2D0",
             "Arn"
           ]
         },
@@ -652,7 +656,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         ]
       }
     },
-    "EcsTaskDefinitionExecutionRoleBE450C73": {
+    "EcsTaskDefinitionCdkplaygroundExecutionRole76D88925": {
       "Type": "AWS::IAM::Role",
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -695,7 +699,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         ]
       }
     },
-    "EcsTaskDefinitionExecutionRoleDefaultPolicy1611A942": {
+    "EcsTaskDefinitionCdkplaygroundExecutionRoleDefaultPolicy54434568": {
       "Type": "AWS::IAM::Policy",
       "Properties": {
         "PolicyDocument": {
@@ -737,7 +741,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
               "Effect": "Allow",
               "Resource": {
                 "Fn::GetAtt": [
-                  "EcsTaskDefinitionLogShippingLogGroup0E405BD0",
+                  "EcsTaskDefinitionCdkplaygroundLogShippingLogGroup274C8067",
                   "Arn"
                 ]
               }
@@ -745,15 +749,15 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
           ],
           "Version": "2012-10-17"
         },
-        "PolicyName": "EcsTaskDefinitionExecutionRoleDefaultPolicy1611A942",
+        "PolicyName": "EcsTaskDefinitionCdkplaygroundExecutionRoleDefaultPolicy54434568",
         "Roles": [
           {
-            "Ref": "EcsTaskDefinitionExecutionRoleBE450C73"
+            "Ref": "EcsTaskDefinitionCdkplaygroundExecutionRole76D88925"
           }
         ]
       }
     },
-    "EcsTaskDefinitionLogShippingLogGroup0E405BD0": {
+    "EcsTaskDefinitionCdkplaygroundLogShippingLogGroup274C8067": {
       "Type": "AWS::Logs::LogGroup",
       "Properties": {
         "RetentionInDays": 1,
@@ -820,7 +824,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "PolicyName": "GuLogShippingPolicy981BFE5A",
         "Roles": [
           {
-            "Ref": "EcsTaskDefinitionTaskRoleB7B6D8DD"
+            "Ref": "EcsTaskDefinitionCdkplaygroundTaskRole4637C2D0"
           }
         ]
       }
@@ -871,18 +875,18 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "PolicyName": "parameter-store-read-policy",
         "Roles": [
           {
-            "Ref": "EcsTaskDefinitionTaskRoleB7B6D8DD"
+            "Ref": "EcsTaskDefinitionCdkplaygroundTaskRole4637C2D0"
           }
         ]
       }
     },
-    "EcsService81FC6EF6": {
+    "EcsServiceCdkplaygroundService1C407FD6": {
       "Type": "AWS::ECS::Service",
       "Properties": {
         "CapacityProviderStrategy": [
           {
             "CapacityProvider": {
-              "Ref": "ManagedInstancesCapacityProviderC2946447"
+              "Ref": "ManagedInstancesCapacityProviderCdkplayground557F424D"
             },
             "Weight": 1
           }
@@ -972,16 +976,16 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
           }
         ],
         "TaskDefinition": {
-          "Ref": "EcsTaskDefinition63157ED3"
+          "Ref": "EcsTaskDefinitionCdkplayground639BC629"
         }
       },
       "DependsOn": [
-        "EcsTaskDefinitionTaskRoleB7B6D8DD",
+        "EcsTaskDefinitionCdkplaygroundTaskRole4637C2D0",
         "ListenerCdkplaygroundA8D9CA6F",
-        "ManagedInstancesCapacityProviderC2946447"
+        "ManagedInstancesCapacityProviderCdkplayground557F424D"
       ]
     },
-    "EcsServiceTaskCountTarget02FCCE22": {
+    "EcsServiceCdkplaygroundTaskCountTarget913DF905": {
       "Type": "AWS::ApplicationAutoScaling::ScalableTarget",
       "Properties": {
         "MaxCapacity": 2,
@@ -997,7 +1001,7 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
               "/",
               {
                 "Fn::GetAtt": [
-                  "EcsService81FC6EF6",
+                  "EcsServiceCdkplaygroundService1C407FD6",
                   "Name"
                 ]
               }
@@ -1024,8 +1028,8 @@ exports[`The cdk-playground infrastructure definition matches the snapshot for E
         "ServiceNamespace": "ecs"
       },
       "DependsOn": [
-        "EcsTaskDefinitionTaskRoleB7B6D8DD",
-        "ManagedInstancesCapacityProviderC2946447"
+        "EcsTaskDefinitionCdkplaygroundTaskRole4637C2D0",
+        "ManagedInstancesCapacityProviderCdkplayground557F424D"
       ]
     },
     "CdkplaygroundEcsTargetGroupCdkplayground074CB57B": {

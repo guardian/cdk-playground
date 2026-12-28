@@ -91,6 +91,7 @@ export class CdkPlayground extends GuStack {
 				ec2: 1,
 				ecs: 1,
 			},
+			constructIdScope: 'app',
 		});
 
 		new GuCname(this, 'EC2AppDNS', {
