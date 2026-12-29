@@ -1,0 +1,38 @@
+name: CD
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Deployment stage
+        type: environment
+        required: true
+      buildNumber:
+        description: Build number
+        type: string
+        default: ${{ github.event.workflow_run.id }}
+        required: true
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  cd:
+    runs-on: ubuntu-latest
+    permissions:
+      # These permissions are required by guardian/actions-deploy/cloudformation...
+      contents: read
+      id-token: write # ...to exchange an OIDC JWT ID token for AWS credentials
+      pull-requests: write # ...to comment on PRs
+    steps:
+      - name: Deploy CDK Playground ECS CloudFormation
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.stage == 'CODE' }}
+        uses: guardian/actions-deploy/cloudformation@create-deploy-action
+        with:
+          templateFile: cdk/cdk.out/CdkPlaygroundEcs-CODE.template.json
+          tags: |
+            App:cdk-playground-ecs
+            Stage: {{ github.environment.inputs.stage }}
+            Stack:deploy
+          roleArn: ${{ secrets.CDK_ECS_DEPLOY_ROLE_ARN }}
