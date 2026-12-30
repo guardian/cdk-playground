@@ -6,6 +6,35 @@ on:
     branches:
       - main
 jobs:
+  test-build-facts:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Test a valid offset
+        id: valid
+        uses: guardian/actions-build-facts@11772d420d13bf016a7334e16d5c95402835b133
+        with:
+          buildNumberOffset: '42'
+
+      - name: Check the result
+        env:
+          RESULT: ${{ steps.valid.outputs.buildNumber }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: test "$RESULT" = "$((RUN_NUMBER + 42))"
+
+      - name: Test a rejected input
+        id: invalid
+        continue-on-error: true
+        uses: guardian/actions-build-facts@11772d420d13bf016a7334e16d5c95402835b133
+        with:
+          buildNumberOffset: 'a[$(echo 0)]'
+
+      - name: Check that the input was rejected
+        if: always()
+        env:
+          OUTCOME: ${{ steps.invalid.outcome }}
+        run: test "$OUTCOME" = failure
+  
   facts:
     runs-on: ubuntu-slim
     permissions: {} # This job doesn't need any permissions. Explicitly set it to an empty object to avoid inheriting any default permissions of the workflow.
