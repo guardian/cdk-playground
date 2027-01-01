@@ -21,7 +21,7 @@
 		"@guardian/cdk": "67.3.4",
 		"@guardian/eslint-config": "16.0.0",
 		"@guardian/prettier": "11.0.0",
-		"@types/aws-lambda": "8.10.165",
+		"@types/aws-lambda": "8.10.166",
 		"@types/node": "26.6.12",
 		"esbuild": "0.28.2",
 		"eslint": "9.39.2",
